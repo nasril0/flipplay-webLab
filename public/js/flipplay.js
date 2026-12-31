@@ -4,7 +4,12 @@ const ROLE_KEY = 'flipplay_role';
 const NAME_KEY = 'flipplay_user';
 
 const $ = (selector) => document.querySelector(selector);
+const visitedAtFormatter = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+});
 let editingId = null;
+let routeSequence = 0;
 
 function getSession() {
     return {
@@ -72,6 +77,7 @@ function handleUnauthorized() {
 
 function renderNav() {
     const { token, role, name } = getSession();
+    $('#nav-history').hidden = !token;
     $('#nav-creator').hidden = role !== 'creator';
     $('#user-info').hidden = !token;
     $('#user-info').textContent = token ? `${name} (${role})` : '';
@@ -87,7 +93,7 @@ function el(tag, className, text) {
     return node;
 }
 
-function mediaCard(item, withEditButton = false) {
+function mediaCard(item, { withEditButton = false, linkToDetail = false } = {}) {
     const card = el('article', 'tile');
     if (item.thumbnail_url) {
         const img = el('img');
@@ -95,9 +101,22 @@ function mediaCard(item, withEditButton = false) {
         img.alt = `Thumbnail ${item.title}`;
         card.appendChild(img);
     }
-    card.appendChild(el('h3', '', item.title));
+    const title = el('h3');
+    if (linkToDetail) {
+        const link = el('a', '', item.title);
+        link.href = `#/media/${item.id}`;
+        title.appendChild(link);
+    } else {
+        title.textContent = item.title;
+    }
+    card.appendChild(title);
     card.appendChild(el('p', '', `${item.type} · ${item.genre}`));
     card.appendChild(el('p', '', `Tahun ${item.year} · Rating ${item.rating}`));
+    if (linkToDetail) {
+        const detailLink = el('a', 'tile-detail-link', 'Lihat detail');
+        detailLink.href = `#/media/${item.id}`;
+        card.appendChild(detailLink);
+    }
     if (withEditButton) {
         const actions = el('div', 'actions');
         const button = el('button', 'btn btn-sm', 'Ubah');
@@ -159,13 +178,14 @@ function redirectToLogin(message) {
 }
 
 function showView(id) {
-    ['#view-auth', '#view-catalog', '#view-creator'].forEach((selector) => {
+    ['#view-auth', '#view-catalog', '#view-detail', '#view-history', '#view-creator'].forEach((selector) => {
         $(selector).hidden = selector !== id;
     });
 }
 
 function applyRoute() {
     renderNav();
+    const sequence = ++routeSequence;
     const directCreator = window.location.pathname === '/creator' && !window.location.hash;
     const hash = window.location.hash || '#/';
 
@@ -194,6 +214,23 @@ function applyRoute() {
         return;
     }
 
+    const detailMatch = hash.match(/^#\/media\/(\d+)$/);
+    if (detailMatch) {
+        showView('#view-detail');
+        loadMediaDetail(Number(detailMatch[1]), sequence);
+        return;
+    }
+
+    if (hash === '#/recently-viewed') {
+        if (!getSession().token) {
+            redirectToLogin('Silakan login terlebih dahulu untuk melihat riwayat kunjungan.');
+            return;
+        }
+        showView('#view-history');
+        loadHistory(sequence);
+        return;
+    }
+
     showView('#view-catalog');
     loadCatalog();
 }
@@ -210,11 +247,169 @@ async function loadCatalog() {
         const data = await apiFetch('/media', { auth: false });
         const items = data.data || [];
         if (!items.length) grid.appendChild(el('p', 'muted', 'Belum ada konten.'));
-        items.forEach((item) => grid.appendChild(mediaCard(item)));
+        items.forEach((item) => grid.appendChild(mediaCard(item, { linkToDetail: true })));
     } catch (err) {
         if (err.status !== 401) setStatus(error, err.message);
     } finally {
         setStatus(status, '');
+    }
+}
+
+function formatVisitedAt(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : visitedAtFormatter.format(date);
+}
+
+function addDetailMeta(list, label, value) {
+    if (value === null || value === undefined || value === '') return;
+    const item = el('div', 'detail-meta-item');
+    item.appendChild(el('dt', '', label));
+    item.appendChild(el('dd', '', String(value)));
+    list.appendChild(item);
+}
+
+function renderMediaDetail(item) {
+    const container = $('#detail-content');
+    container.replaceChildren();
+
+    if (item.thumbnail_url) {
+        const img = el('img', 'detail-thumbnail');
+        img.src = item.thumbnail_url;
+        img.alt = `Thumbnail ${item.title}`;
+        container.appendChild(img);
+    }
+
+    container.appendChild(el('h1', '', item.title));
+    container.appendChild(el('p', 'detail-summary', `${item.type} · ${item.genre} · ${item.year}`));
+    container.appendChild(el('p', 'detail-rating', `Rating ${item.rating}`));
+
+    const meta = el('dl', 'detail-meta-list');
+    [
+        ['Episode', item.episodes],
+        ['Studio', item.studio],
+        ['Chapter', item.chapters],
+        ['Volume', item.volumes],
+        ['Penulis', item.author],
+        ['Network', item.network],
+        ['Negara', item.country],
+        ['Status', item.status],
+    ].forEach(([label, value]) => addDetailMeta(meta, label, value));
+    if (meta.children.length) container.appendChild(meta);
+}
+
+async function recordMediaView(mediaId) {
+    if (!getSession().token) return;
+    try {
+        await apiFetch(`/recently-viewed/${mediaId}`, {
+            method: 'POST',
+            redirectOn401: false,
+        });
+    } catch (err) {
+        // Pencatatan berjalan di latar belakang agar tidak mengganggu halaman detail.
+    }
+}
+
+async function loadMediaDetail(mediaId, sequence) {
+    const status = $('#detail-status');
+    const error = $('#detail-error');
+    const content = $('#detail-content');
+    content.replaceChildren();
+    content.hidden = true;
+    setStatus(error, '');
+    setStatus(status, 'Memuat detail media...');
+
+    try {
+        const data = await apiFetch(`/media/${mediaId}`, { auth: false });
+        if (sequence !== routeSequence) return;
+        renderMediaDetail(data.data);
+        content.hidden = false;
+        setStatus(status, '');
+        recordMediaView(mediaId);
+    } catch (err) {
+        if (sequence !== routeSequence) return;
+        setStatus(status, '');
+        setStatus(error, err.status === 404 ? 'Media tidak ditemukan.' : err.message);
+    }
+}
+
+function renderHistoryEmptyState(list) {
+    if (!list.querySelector('.history-card')) {
+        list.replaceChildren(el('p', 'muted', 'Belum ada riwayat kunjungan.'));
+    }
+}
+
+function historyCard(entry) {
+    const item = entry.media;
+    const card = el('article', 'tile history-card');
+    if (item.thumbnail_url) {
+        const img = el('img');
+        img.src = item.thumbnail_url;
+        img.alt = `Thumbnail ${item.title}`;
+        card.appendChild(img);
+    }
+
+    const title = el('h3');
+    const link = el('a', '', item.title);
+    link.href = `#/media/${item.id}`;
+    title.appendChild(link);
+    card.appendChild(title);
+    card.appendChild(el('p', '', `${item.type} · ${item.genre}`));
+    card.appendChild(el('p', '', `Tahun ${item.year} · Rating ${item.rating}`));
+    card.appendChild(el('p', 'history-time', `Terakhir dikunjungi: ${formatVisitedAt(entry.visited_at)}`));
+
+    const actions = el('div', 'actions');
+    const remove = el('button', 'btn btn-sm btn-danger', 'Hapus');
+    remove.type = 'button';
+    remove.addEventListener('click', () => deleteHistoryItem(item.id, card, remove));
+    actions.appendChild(remove);
+    card.appendChild(actions);
+
+    return card;
+}
+
+async function loadHistory(sequence) {
+    const status = $('#history-status');
+    const error = $('#history-error');
+    const list = $('#history-list');
+    list.replaceChildren();
+    setStatus(error, '');
+    setStatus(status, 'Memuat riwayat...');
+
+    try {
+        const data = await apiFetch('/recently-viewed');
+        if (sequence !== routeSequence) return;
+        const entries = data.data || [];
+        if (!entries.length) list.appendChild(el('p', 'muted', 'Belum ada riwayat kunjungan.'));
+        entries.forEach((entry) => list.appendChild(historyCard(entry)));
+        setStatus(status, '');
+    } catch (err) {
+        if (sequence !== routeSequence) return;
+        setStatus(status, '');
+        if (err.status !== 401) setStatus(error, err.message);
+    }
+}
+
+async function deleteHistoryItem(mediaId, card, button) {
+    const list = $('#history-list');
+    const error = $('#history-error');
+    setStatus(error, '');
+    setBusy(button, true, 'Menghapus...');
+
+    try {
+        await apiFetch(`/recently-viewed/${mediaId}`, { method: 'DELETE' });
+        card.remove();
+        renderHistoryEmptyState(list);
+        showNotice('Media dihapus dari riwayat kunjungan.', 'ok');
+    } catch (err) {
+        if (err.status === 401) return;
+        if (err.status === 404) {
+            card.remove();
+            renderHistoryEmptyState(list);
+            showNotice('Media sudah tidak ada di riwayat kunjungan.', 'ok');
+            return;
+        }
+        setStatus(error, err.message);
+        setBusy(button, false);
     }
 }
 
@@ -326,7 +521,7 @@ async function loadCreatorMedia() {
         const data = await apiFetch('/creator/media');
         const items = data.data || [];
         if (!items.length) list.appendChild(el('p', 'muted', 'Belum ada konten.'));
-        items.forEach((item) => list.appendChild(mediaCard(item, true)));
+        items.forEach((item) => list.appendChild(mediaCard(item, { withEditButton: true })));
     } catch (err) {
         if (err.status === 403) setStatus(error, 'Akses ditolak (403). Role Anda tidak berhak mengakses Creator Studio.');
         else if (err.status !== 401) setStatus(error, err.message);

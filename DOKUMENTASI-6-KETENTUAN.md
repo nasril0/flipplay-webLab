@@ -25,7 +25,7 @@ lihat `TABEL-ENDPOINT.md`, `postman/README.md`, dan `README.md`.
 **Routing:** `routes/api.php` — route baca `media` bersifat publik, route tulis
 `POST/PUT/PATCH/DELETE /api/media` dibatasi `role:creator` (Modul 5), dan
 `Route::apiResource('creator/media', MediaController::class)` melayani Creator Studio.
-Total 18 endpoint API terverifikasi lewat `php artisan route:list`.
+Total 21 endpoint API terverifikasi lewat `php artisan route:list` (termasuk 3 endpoint Recently Viewed yang dijelaskan di README).
 
 ---
 
@@ -113,9 +113,9 @@ Total 18 endpoint API terverifikasi lewat `php artisan route:list`.
 
 | File | Fungsi |
 |---|---|
-| `postman/FlipPlay.postman_collection.json` | Koleksi 38 request siap import (Modul 4 + 5) |
+| `postman/FlipPlay.postman_collection.json` | Koleksi 56 request siap import (Modul 4–6 + Recently Viewed) |
 | `postman/fixtures/` | File uji upload (thumbnail valid, PDF tidak valid, gambar > 2 MB) |
-| `README.md` (bagian Pengujian) | Cara menjalankan PHPUnit & Postman beserta hasilnya (20 test / 64 assertion; 38 request / 54 assertion) |
+| `README.md` (bagian Pengujian) | Cara menjalankan PHPUnit & Postman beserta hasilnya (30 test / 148 assertion; 56 request / 85 assertion) |
 
 **Fungsi:** Menyediakan seluruh skenario uji sekali jalan di Postman:
 
@@ -126,7 +126,7 @@ Total 18 endpoint API terverifikasi lewat `php artisan route:list`.
 | Failure path | media 999, user 999, detach bukan anggota | 404 |
 | Failure path | attach media dua kali | 422 |
 
-**Cara pakai:** Postman → Import → pilih file tersebut → jalankan folder berurutan 1 → 8.
+**Cara pakai:** Postman → Import → pilih file tersebut → jalankan folder berurutan 1 → 9.
 
 ---
 

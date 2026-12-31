@@ -1,4 +1,4 @@
-# FlipPlay API — Modul 5 (JWT, RBAC, Creator Studio, Upload)
+# FlipPlay API — Modul 5–6 + Recently Viewed (JWT, RBAC, Creator Studio, Upload, Riwayat)
 
 Koleksi Postman: `FlipPlay.postman_collection.json`
 Fixture upload: folder `fixtures/` (thumbnail valid, PDF tidak valid, gambar > 2 MB).
@@ -28,12 +28,16 @@ Akun creator **hanya** dibuat oleh seeder, tidak pernah lewat endpoint register.
 ## 3. Import & jalankan koleksi
 
 1. Postman → Import → pilih `postman/FlipPlay.postman_collection.json`.
-2. Jalankan folder **berurutan 1 → 8** (Collection Runner). Request login akan
+2. Jalankan folder **berurutan 1 → 9** (Collection Runner). Request login akan
    mengisi variabel `creator_token` dan `user_token` otomatis.
 3. Untuk request upload, Postman membaca file dari `postman/fixtures/`.
-4. Folder 8 menguji blacklist: token yang sudah logout harus ditolak 401.
+4. Folder 8 menguji Recently Viewed: mencatat kunjungan, kunjungan ulang tanpa
+   duplikat, urutan terbaru, isolasi dua pengguna, penghapusan, dan akses tanpa
+   token. Folder ini membuat akun kedua secara otomatis dan membersihkan
+   riwayat uji di akhir.
+5. Folder 9 menguji blacklist: token yang sudah logout harus ditolak 401.
 
-Hasil uji otomatis terakhir (Newman): **38 request, 54 assertion, 0 gagal**.
+Hasil uji otomatis terakhir (Newman): **56 request, 85 assertion, 0 gagal**.
 
 ## 4. Peta endpoint
 
@@ -54,6 +58,9 @@ Hasil uji otomatis terakhir (Newman): **38 request, 54 assertion, 0 gagal**.
 | GET | `/api/auth/me` | Profil pengguna login |
 | POST | `/api/users/{user}/media/{media}` | Tambah media ke koleksi |
 | DELETE | `/api/users/{user}/media/{media}` | Hapus media dari koleksi |
+| GET | `/api/recently-viewed` | Daftar riwayat kunjungan milik pengguna login |
+| POST | `/api/recently-viewed/{media}` | Catat kunjungan (upsert, waktu dari server) |
+| DELETE | `/api/recently-viewed/{media}` | Hapus media dari riwayat sendiri |
 
 ### Creator Studio — `auth:api` + `role:creator`
 | Method | Endpoint | Keterangan |

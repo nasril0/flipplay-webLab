@@ -14,6 +14,7 @@
             <a class="brand" href="#/">FlipPlay</a>
             <nav class="nav">
                 <a href="#/" data-nav="catalog">Katalog</a>
+                <a href="#/recently-viewed" data-nav="history" id="nav-history" hidden>Riwayat</a>
                 <a href="#/creator" data-nav="creator" id="nav-creator" hidden>Creator Studio</a>
             </nav>
             <div class="auth-nav">
@@ -77,6 +78,21 @@
             <p class="status" id="catalog-status" hidden>Memuat konten...</p>
             <p class="form-error" id="catalog-error" hidden></p>
             <div class="grid" id="catalog-grid"></div>
+        </section>
+
+        <section id="view-detail" hidden>
+            <p><a href="#/">← Kembali ke katalog</a></p>
+            <p class="status" id="detail-status" hidden></p>
+            <p class="form-error" id="detail-error" hidden></p>
+            <article class="card detail-card" id="detail-content" hidden></article>
+        </section>
+
+        <section id="view-history" hidden>
+            <h1>Riwayat Kunjungan</h1>
+            <p class="muted">Media yang terakhir Anda kunjungi, diurutkan dari yang terbaru.</p>
+            <p class="status" id="history-status" hidden></p>
+            <p class="form-error" id="history-error" hidden></p>
+            <div class="grid" id="history-list"></div>
         </section>
 
         <section id="view-creator" hidden>

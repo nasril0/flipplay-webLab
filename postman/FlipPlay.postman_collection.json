@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "f1ip1a9e-0000-4000-8000-f1ip1a9e2026",
-    "name": "FlipPlay REST API — Modul 5",
-    "description": "Koleksi uji lengkap FlipPlay (Laravel 12 + JWT). Mencakup autentikasi, proteksi route, RBAC user/creator, Creator Studio, upload file, serta seluruh skenario sukses dan gagal dari Modul 4 yang tetap dipertahankan.\n\nCara pakai: jalankan folder secara berurutan (1 -> 8). Request login akan mengisi variabel creator_token/user_token secara otomatis. Folder terakhir menguji blacklist token setelah logout. Untuk upload file, Postman membaca folder postman/fixtures pada direktori proyek.",
+    "name": "FlipPlay REST API — Modul 6 + Recently Viewed",
+    "description": "Koleksi uji lengkap FlipPlay (Laravel 12 + JWT). Mencakup autentikasi, proteksi route, RBAC user/creator, Creator Studio, upload file, koleksi pengguna, serta Recently Viewed (pencatatan otomatis, daftar terbaru tanpa duplikat, penghapusan, dan isolasi pengguna). Juga mempertahankan seluruh skenario sukses dan gagal dari Modul 4.\n\nCara pakai: jalankan folder secara berurutan (1 -> 9). Request login akan mengisi variabel creator_token/user_token secara otomatis. Folder Recently Viewed membuat akun kedua secara otomatis untuk menguji isolasi. Folder terakhir menguji blacklist token setelah logout. Untuk upload file, Postman membaca folder postman/fixtures pada direktori proyek.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -32,6 +32,10 @@
     },
     {
       "key": "thumbnail_url",
+      "value": ""
+    },
+    {
+      "key": "other_user_token",
       "value": ""
     }
   ],
@@ -1840,7 +1844,782 @@
       ]
     },
     {
-      "name": "8. Logout & Blacklist Token",
+      "name": "8. Recently Viewed (protected)",
+      "item": [
+        {
+          "name": "GET /api/recently-viewed (tanpa token) -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/recently-viewed/1 (tanpa token) -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/recently-viewed/1 (catat kunjungan media 1) -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"media dan waktu kunjungan tersedia\", function () {",
+                  "    pm.expect(body.data.media.id).to.eql(1);",
+                  "    pm.expect(body.data.visited_at).to.be.a('string').and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(body.data.visited_at))).to.eql(false);",
+                  "});",
+                  "pm.collectionVariables.set(\"previous_visited_at\", body.data.visited_at);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/recently-viewed/2 (catat kunjungan media 2) -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "2"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"kunjungan media 2 tercatat\", function () {",
+                  "    pm.expect(body.data.media.id).to.eql(2);",
+                  "    pm.expect(body.data.visited_at).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/recently-viewed/1 (kunjungi ulang media 1) -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "const previous = pm.collectionVariables.get(\"previous_visited_at\");",
+                  "pm.test(\"waktu kunjungan diperbarui oleh backend\", function () {",
+                  "    pm.expect(body.data.media.id).to.eql(1);",
+                  "    pm.expect(body.data.visited_at).to.not.eql(previous);",
+                  "});",
+                  "pm.collectionVariables.set(\"previous_visited_at\", body.data.visited_at);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/recently-viewed (urut terbaru, tanpa duplikat) -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"media 1 berada di urutan teratas\", function () {",
+                  "    pm.expect(items[0].media.id).to.eql(1);",
+                  "});",
+                  "pm.test(\"media 2 berada di urutan kedua\", function () {",
+                  "    pm.expect(items[1].media.id).to.eql(2);",
+                  "});",
+                  "pm.test(\"media 1 hanya muncul sekali\", function () {",
+                  "    pm.expect(items.filter((item) => item.media.id === 1).length).to.eql(1);",
+                  "});",
+                  "pm.test(\"semua item memiliki waktu kunjungan\", function () {",
+                  "    pm.expect(items.every((item) => typeof item.visited_at === \"string\" && item.visited_at.length > 0)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/auth/register (akun kedua untuk uji isolasi) -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pengguna Riwayat Kedua\",\n  \"email\": \"riwayat{{$timestamp}}@flipplay.test\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"token akun kedua tersedia\", function () {",
+                  "    pm.expect(body.access_token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"other_user_token\", body.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/recently-viewed/3 (pastikan media 3 belum ada di riwayat pengguna pertama) -> 204/404",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "3"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204 atau 404 (bersih-bersih)\", function () {",
+                  "    pm.expect([204, 404]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/recently-viewed/3 (pengguna kedua mencatat media 3) -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "3"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"kunjungan pengguna kedua tercatat\", function () {",
+                  "    pm.expect(body.data.media.id).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/recently-viewed (pengguna kedua hanya melihat miliknya) -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"riwayat pengguna kedua hanya berisi media 3\", function () {",
+                  "    pm.expect(items).to.have.lengthOf(1);",
+                  "    pm.expect(items[0].media.id).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/recently-viewed/3 (pengguna pertama mencoba menghapus milik pengguna kedua) -> 404",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "3"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/recently-viewed (riwayat pengguna kedua tetap ada) -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"riwayat pengguna kedua tidak ikut terhapus\", function () {",
+                  "    pm.expect(items).to.have.lengthOf(1);",
+                  "    pm.expect(items[0].media.id).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/recently-viewed/1 (hapus riwayat sendiri) -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/recently-viewed (media terhapus tidak tampil) -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"media 1 tidak ada lagi di riwayat\", function () {",
+                  "    pm.expect(items.some((item) => item.media.id === 1)).to.eql(false);",
+                  "});",
+                  "pm.test(\"media 2 masih ada di riwayat\", function () {",
+                  "    pm.expect(items.some((item) => item.media.id === 2)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/recently-viewed/1 (hapus ulang) -> 404",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/recently-viewed/999999 (media tidak ada) -> 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "999999"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/recently-viewed/3 (bersihkan riwayat pengguna kedua) -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "3"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/recently-viewed/2 (bersihkan riwayat pengguna pertama) -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/recently-viewed/2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "recently-viewed",
+                "2"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Logout & Blacklist Token",
       "item": [
         {
           "name": "POST /api/auth/logout (creator) -> 200",

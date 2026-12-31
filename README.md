@@ -4,13 +4,13 @@
 
 **FlipPlay** adalah aplikasi katalog dan koleksi hiburan — anime, manga, drama, dan light novel — yang dikembangkan secara bertahap: berawal dari simulasi OOP (Modul 3), menjadi REST API lengkap dengan Laravel 12 (Modul 4–5), lalu dihubungkan dengan frontend JavaScript murni (Modul 6 Pemrograman Web).
 
-Backend menyediakan katalog publik (pencarian & filter jenis), autentikasi JWT (register, login, logout, profil), pengelolaan koleksi pengguna (relasi many-to-many `media` ↔ `users`), otorisasi berbasis role (`user` / `creator`), serta **Creator Studio** untuk CRUD konten beserta upload thumbnail. Frontend berupa satu halaman statis yang memanggil API melalui satu fungsi `apiFetch()` terpusat.
+Backend menyediakan katalog publik (pencarian & filter jenis), autentikasi JWT (register, login, logout, profil), pengelolaan koleksi pengguna (relasi many-to-many `media` ↔ `users`), otorisasi berbasis role (`user` / `creator`), **Creator Studio** untuk CRUD konten beserta upload thumbnail, serta **Recently Viewed** untuk mencatat dan menampilkan kembali media yang terakhir dikunjungi pengguna. Frontend berupa satu halaman statis yang memanggil API melalui satu fungsi `apiFetch()` terpusat.
 
 ## Teknologi
 
 - **Backend:** PHP 8.2+, Laravel 12, MySQL/MariaDB (opsional SQLite), JWT (`php-open-source-saver/jwt-auth`), Eloquent ORM, Form Request Validation, API Resource
 - **Frontend:** JavaScript murni (tanpa build tool), HTML, CSS
-- **Pengujian:** PHPUnit (20 test) dan Postman (`postman/FlipPlay.postman_collection.json`, 38 request)
+- **Pengujian:** PHPUnit (30 test) dan Postman (`postman/FlipPlay.postman_collection.json`, 56 request)
 
 ## Prasyarat
 
@@ -77,7 +77,8 @@ php artisan migrate:fresh --seed
 php artisan storage:link
 ```
 
-- `migrate:fresh --seed` membuat tabel `users`, `media`, `media_user`, dll. serta mengisi 2 akun demo dan 6 media contoh.
+- `migrate:fresh --seed` membuat tabel `users`, `media`, `media_user`, `recently_viewed_media`, dll. serta mengisi 2 akun demo dan 6 media contoh.
+- Jika proyek sudah pernah terpasang dan berisi data, cukup jalankan `php artisan migrate` untuk menambahkan tabel riwayat tanpa menghapus data lama.
 - `storage:link` **wajib** agar URL thumbnail (`thumbnail_url`) dapat dibuka dari browser.
 
 ## Menjalankan Proyek
@@ -207,10 +208,11 @@ Aturan field saat tambah/ubah:
 ### 6. Integrasi Frontend (Modul 6)
 
 - File: `resources/views/flipplay.blade.php` (UI), `public/js/flipplay.js` (logika), `public/css/flipplay.css` (gaya).
-- Routing hash sederhana: `#/` (katalog), `#/login`, `#/register`, `#/creator`; URL langsung `/creator` juga didukung.
+- Routing hash sederhana: `#/` (katalog), `#/media/{id}` (detail), `#/recently-viewed` (riwayat), `#/login`, `#/register`, `#/creator`; URL langsung `/creator` juga didukung.
 - Semua request lewat `apiFetch()`: menambah `Accept: application/json`, menyisipkan `Authorization: Bearer` dari `localStorage`, dan mengirim `FormData` tanpa header manual.
 - Error validasi `422` ditampilkan per field; `401` (token hilang/kedaluwarsa) mengosongkan sesi dan mengarahkan kembali ke halaman login dengan pesan "Sesi berakhir..."; `403` menampilkan pesan akses ditolak.
 - Tombol menampilkan status sibuk ("Memproses...", "Menyimpan...") dan status muat data ("Memuat konten...").
+- Halaman detail (`#/media/{id}`) dapat dibuka semua pengunjung. Jika pengguna sedang login, frontend otomatis memanggil `POST /api/recently-viewed/{media}` setelah detail berhasil dimuat, tanpa tombol atau input tambahan. Menu **Riwayat** hanya tampil untuk pengguna login.
 
 **Alur demo Modul 6:**
 
@@ -224,7 +226,48 @@ Aturan field saat tambah/ubah:
 8. Hapus token dari DevTools lalu lakukan aksi protected → `401`, kembali ke login dengan pesan sesi berakhir.
 9. Login kembali lalu logout → token dicabut di server (`POST /api/auth/logout`) dan dihapus dari client.
 
-### 7. Pengujian
+### 7. Recently Viewed (Riwayat Kunjungan)
+
+Fitur ini mencatat kunjungan pengguna login ke halaman detail media dan menampilkannya kembali berdasarkan waktu kunjungan terakhir.
+
+| Method | Endpoint | Auth | Fungsi | Status |
+|---|---|---|---|---|
+| `GET` | `/api/recently-viewed` | Bearer | Daftar riwayat milik pengguna login, terbaru ke terlama | `200` |
+| `POST` | `/api/recently-viewed/{media}` | Bearer | Mencatat atau memperbarui kunjungan media | `200` / `404` |
+| `DELETE` | `/api/recently-viewed/{media}` | Bearer | Menghapus media tertentu dari riwayat sendiri | `204` / `404` |
+
+Aturan yang diterapkan:
+
+- Satu tabel baru `recently_viewed_media` berisi `id`, `user_id` (FK `users`), `media_id` (FK `media`), dan `visited_at`. Kedua FK memakai cascade delete.
+- Kombinasi `(user_id, media_id)` unik. Kunjungan ulang memperbarui `visited_at` lewat upsert atomik sehingga media tetap satu baris dan naik ke urutan teratas.
+- `visited_at` selalu dibuat backend memakai timestamp server dengan presisi mikrodetik; data `user_id`/`visited_at` dari request diabaikan. Respons memakai format ISO 8601.
+- Identitas pengguna selalu diambil dari token JWT. Tidak ada parameter `user_id` pada endpoint; daftar dan penghapusan dibatasi ke pemilik token. Percobaan menghapus riwayat pengguna lain menghasilkan `404`.
+- Backend mengurutkan `visited_at DESC, id DESC` dan melakukan eager loading media; frontend tidak melakukan pengurutan atau deduplikasi.
+- Tamu tetap dapat membuka halaman detail, tetapi kunjungan tidak dicatat. Kunjungan hanya tercatat untuk pengguna terautentikasi (role `user` maupun `creator`).
+- Semua jenis media (`anime`, `manga`, `drama`, `light_novel`) dapat dicatat sebagai aktivitas kunjungan. Media yang tidak ada menghasilkan `404`.
+- Respons riwayat: `{"data":[{"id":1,"visited_at":"2026-12-31T10:15:30.123456Z","media":{...}}]}`. Tombol **Hapus** di UI memanggil endpoint `DELETE` dan menghapus item dari daftar setelah respons `204`.
+
+**Cara mencoba lewat UI:**
+
+1. Login sebagai `user@flipplay.test` / `password`.
+2. Klik salah satu kartu di katalog untuk membuka halaman detail. Tidak perlu menekan tombol apa pun; kunjungan langsung tercatat.
+3. Klik menu **Riwayat** untuk melihat media beserta waktu kunjungan terakhir (format waktu lokal browser).
+4. Buka media lain, lalu buka kembali media pertama. Media pertama akan kembali ke urutan teratas tanpa baris duplikat.
+5. Klik **Hapus** pada salah satu item. Item hilang dari daftar; jika dikunjungi lagi, item muncul kembali dengan waktu terbaru.
+6. Login dengan akun lain atau buka detail sebagai tamu untuk memastikan riwayat tidak tercampur dan tamu tidak dicatat.
+
+**Cara mencoba lewat Postman/curl:** jalankan folder **8. Recently Viewed (protected)** pada koleksi Postman, atau contoh berikut dengan `<token_user>`:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/recently-viewed/1 \
+  -H "Accept: application/json" -H "Authorization: Bearer <token_user>"
+curl -s http://127.0.0.1:8000/api/recently-viewed \
+  -H "Accept: application/json" -H "Authorization: Bearer <token_user>"
+curl -s -X DELETE http://127.0.0.1:8000/api/recently-viewed/1 \
+  -H "Accept: application/json" -H "Authorization: Bearer <token_user>"
+```
+
+### 8. Pengujian
 
 - **Uji otomatis (PHPUnit):**
 
@@ -232,9 +275,9 @@ Aturan field saat tambah/ubah:
   php artisan test
   ```
 
-  Hasil: **20 passed (64 assertions)** — mencakup autentikasi JWT, RBAC, Creator Studio, upload thumbnail, dan endpoint lama Modul 4.
+  Hasil: **30 passed (148 assertions)** — mencakup autentikasi JWT, RBAC, Creator Studio, upload thumbnail, endpoint lama Modul 4, serta Recently Viewed (autentikasi, upsert tanpa duplikat, urutan terbaru, waktu server, keempat jenis media, isolasi pengguna, penghapusan, validasi media, dan cascade).
 
-- **Uji manual (Postman):** Import `postman/FlipPlay.postman_collection.json` → jalankan folder **berurutan 1 → 8** lewat Collection Runner. Request login otomatis mengisi variabel `creator_token` dan `user_token`. File upload dibaca dari `postman/fixtures/` (thumbnail valid, PDF tidak valid, gambar > 2 MB). Hasil: **38 request, 54 assertion, 0 gagal**.
+- **Uji manual (Postman):** Import `postman/FlipPlay.postman_collection.json` → jalankan folder **berurutan 1 → 9** lewat Collection Runner. Request login otomatis mengisi variabel `creator_token` dan `user_token`; folder Recently Viewed membuat akun kedua otomatis untuk menguji isolasi. File upload dibaca dari `postman/fixtures/` (thumbnail valid, PDF tidak valid, gambar > 2 MB). Hasil terakhir (Newman): **56 request, 85 assertion, 0 gagal**.
 
 - **Verifikasi route:**
 
@@ -242,39 +285,39 @@ Aturan field saat tambah/ubah:
   php artisan route:list --except-vendor
   ```
 
-  Menampilkan 18 endpoint API + 2 halaman web (`/` dan `/creator`).
+  Menampilkan 21 endpoint API + 2 halaman web (`/` dan `/creator`).
 
 ## Ringkasan Status Code
 
 | Code | Arti | Penyebab |
 |---|---|---|
-| `200` | OK | GET / PUT / PATCH sukses |
+| `200` | OK | GET / PUT / PATCH sukses, termasuk mencatat kunjungan (`POST /api/recently-viewed/{media}`) |
 | `201` | Created | Register, POST media/konten, attach koleksi sukses |
-| `204` | No Content | DELETE sukses (hapus media/konten, detach koleksi) |
+| `204` | No Content | DELETE sukses (hapus media/konten, detach koleksi, hapus riwayat kunjungan) |
 | `401` | Unauthorized | Tanpa token, token salah/kedaluwarsa, atau token sudah di-logout |
 | `403` | Forbidden | Role `user` mengakses endpoint khusus `creator` |
-| `404` | Not Found | ID tidak ada, atau media bukan anggota koleksi |
+| `404` | Not Found | ID tidak ada, media bukan anggota koleksi, atau media tidak ada di riwayat pengguna |
 | `422` | Unprocessable Entity | Validasi gagal (termasuk error per field) |
 
 ## Struktur Folder
 
 ```text
 flipplay/
-├── app/Http/Controllers/{AuthController,MediaController,CollectionController}.php
+├── app/Http/Controllers/{AuthController,MediaController,CollectionController,RecentlyViewedController}.php
 ├── app/Http/Middleware/EnsureRole.php          # role:creator
 ├── app/Http/Requests/{RegisterRequest,LoginRequest,StoreMediaRequest,UpdateMediaRequest}.php
-├── app/Http/Resources/{MediaResource,UserResource}.php   # whenLoaded + thumbnail_url
-├── app/Models/{User,Media}.php                 # JWTSubject + belongsToMany
+├── app/Http/Resources/{MediaResource,UserResource,RecentlyViewedResource}.php
+├── app/Models/{User,Media,RecentlyViewedMedia}.php
 ├── config/jwt.php                              # konfigurasi JWT
-├── database/migrations/                        # users(role), media(thumbnail), media_user
+├── database/migrations/                        # users(role), media, media_user, recently_viewed_media
 ├── database/seeders/DatabaseSeeder.php         # akun user & creator + 6 media contoh
 ├── public/css/flipplay.css
-├── public/js/flipplay.js                       # apiFetch, auth, guard, FormData, loading/error
-├── resources/views/flipplay.blade.php          # UI frontend
+├── public/js/flipplay.js                       # apiFetch, auth, guard, detail, riwayat, FormData
+├── resources/views/flipplay.blade.php          # UI frontend (katalog, detail, riwayat, creator)
 ├── routes/{api,web}.php                        # API + / dan /creator
-├── postman/FlipPlay.postman_collection.json    # 38 request pengujian API
+├── postman/FlipPlay.postman_collection.json    # 56 request pengujian API
 ├── postman/fixtures/                           # file uji upload
-├── tests/Feature/{AuthTest,CreatorStudioTest,ExampleTest}.php
+├── tests/Feature/{AuthTest,CreatorStudioTest,ExampleTest,RecentlyViewedTest}.php
 ├── README.md                                   # dokumentasi ini
 ├── TABEL-ENDPOINT.md                           # daftar lengkap endpoint
 └── DOKUMENTASI-6-KETENTUAN.md                  # pemetaan ketentuan demo Modul 4
